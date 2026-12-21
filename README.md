@@ -1,8 +1,8 @@
 # ZwiftFan: a heart-rate controlled fan for indoor cycling
 
-A DIY smart fan in the spirit of the Wahoo KICKR Headwind, built on an ESP32. It reads your heart rate directly from a Bluetooth heart-rate strap and sets the fan speed to match: the harder you ride, the more wind you get.
+A DIY smart fan in the spirit of the Wahoo KICKR Headwind, built on an ESP32. It reads heart rate directly from a Bluetooth heart-rate strap and sets the fan speed to match.
 
-It started out as a Zwift project and is now used with **Rouvy**. The fan talks to the strap itself, so it works with any training app (or none).
+It started out as a Zwift project and is now used with **Rouvy**. The fan talks to the strap itself, so it works with any training app.
 
 > **Status:** working prototype on a breadboard, driving a small DC motor. Converting a 230 V floor fan with a relay board is planned (see [Safety](#safety)).
 
@@ -14,7 +14,7 @@ It started out as a Zwift project and is now used with **Rouvy**. The fan talks 
   - **hysteresis**, so a heart rate wobbling around a threshold doesn't make the fan flip back and forth,
   - a **5-second hold time**, so the speed doesn't change constantly,
   - the fan switching **off** if the strap disconnects.
-- **MANUAL mode**: a potentiometer sets the speed directly
+- **MANUAL mode**: a potentiometer sets the speed directly (**planned to change to buttons**)
 - **OLED display** showing the mode, strap status, heart rate and fan speed
 
 ```
@@ -77,7 +77,7 @@ On the very first start (no strap saved yet), the fan pairs automatically. The b
 
 ## Using the fan and a training app at the same time
 
-The fan connects to the strap over Bluetooth, and so does your training app. The strap must therefore allow **two Bluetooth connections at once** ("dual Bluetooth"), or the app must receive the heart rate over **ANT+** instead. Check your strap's specs before relying on this.
+The fan connects to the strap over Bluetooth, and so does the training app. The strap must therefore allow **two Bluetooth connections at once** ("dual Bluetooth"), or the app must receive the heart rate over **ANT+** instead. Check the strap's specs before relying on this.
 
 ## Safety
 

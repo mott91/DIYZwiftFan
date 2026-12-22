@@ -11,6 +11,7 @@ const int SPEED2_PIN = 26;
 const int SPEED3_PIN = 27;
 const int MOTOR_PIN = 32;
 const int BUTTON_PIN = 4;
+const int MAIN_RELAY_PIN = 33; // "main power" relay: on whenever the fan should run
 int fanSpeed = 0;
 const unsigned long HOLD_TIME = 5000;
 unsigned long lastChangeTime = 0;
@@ -238,6 +239,8 @@ void setup()
   pinMode(SPEED1_PIN, OUTPUT);
   pinMode(SPEED2_PIN, OUTPUT);
   pinMode(SPEED3_PIN, OUTPUT);
+  pinMode(MAIN_RELAY_PIN, OUTPUT);
+  digitalWrite(MAIN_RELAY_PIN, LOW); // relay off at startup
   pinMode(BUTTON_PIN, INPUT_PULLUP); // button to GND; reads HIGH until pressed
 
   if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C))
@@ -300,6 +303,16 @@ void setFanOutputs(int speed)
     motorPower = 255;
   }
   analogWrite(MOTOR_PIN, motorPower);
+
+  // Main power relay: on for speeds 1-3, off for speed 0
+  if (speed > 0)
+  {
+    digitalWrite(MAIN_RELAY_PIN, HIGH);
+  }
+  else
+  {
+    digitalWrite(MAIN_RELAY_PIN, LOW);
+  }
 }
 
 void updateFanSpeed(int bpm)

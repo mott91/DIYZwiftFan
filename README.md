@@ -4,7 +4,7 @@ A DIY smart fan in the spirit of the Wahoo KICKR Headwind, built on an ESP32. It
 
 It started out as a Zwift project and is now used with **Rouvy**. The fan talks to the strap itself, so it works with any training app.
 
-> **Status:** working prototype on a breadboard, driving a small DC motor. Converting a 230 V floor fan with a relay board is planned (see [Safety](#safety)).
+> **Status:** working prototype on a breadboard: a relay switches a small DC motor on and off. Converting a 230 V floor fan with a 4-channel relay board (main power plus one relay per speed) is planned (see [Safety](#safety)).
 
 ## Features
 
@@ -16,6 +16,7 @@ It started out as a Zwift project and is now used with **Rouvy**. The fan talks 
   - the fan switching **off** if the strap disconnects.
 - **MANUAL mode**: a potentiometer sets the speed directly (**planned to change to buttons**)
 - **OLED display** showing the mode, strap status, heart rate and fan speed
+- **Main power relay**: on for speeds 1–3, off at speed 0. It always starts switched off, so the fan never comes on by itself after a power cut.
 
 ```
 AUTO              CONNECTED
@@ -50,8 +51,9 @@ On the very first start (no strap saved yet), the fan pairs automatically. The b
 - 0.96" OLED, SSD1306, 128 × 64, I2C (address `0x3C`)
 - 10 kΩ potentiometer
 - Push button
-- Small 3–6 V DC motor with fan blade, 2N2222A NPN transistor, 220 Ω resistor, 1N4007 diode
-- Breadboard power supply module (5 V) for the motor
+- 1-channel 5 V relay module (Songle SRD-05VDC-SL-C)
+- Small 3–6 V DC motor with fan blade, and a 1N4007 diode
+- Breadboard power supply module (5 V) for the motor and the relay coil
 - A Bluetooth heart-rate strap
 
 ## Wiring
@@ -62,11 +64,14 @@ On the very first start (no strap saved yet), the fan pairs automatically. The b
 | OLED | VCC / GND | 3V3 / GND |
 | Potentiometer | middle leg (outer legs to 3V3 and GND) | D34 |
 | Button | one leg (diagonal leg to GND, internal pull-up used) | D4 |
-| Motor transistor | base, through a 220 Ω resistor | D32 (PWM) |
-| Speed outputs | for LEDs now, relays later | D25 / D26 / D27 |
+| Relay module | `S` / `IN` (signal). `+` goes to 5 V from the power module, `−` to GND | D33 |
+| Speed outputs | reserved for one relay per speed (planned) | D25 / D26 / D27 |
+| PWM output | left over from an earlier transistor version, not connected now | D32 |
 | Status LED | onboard LED: strap connected | GPIO 2 |
 
-**Motor circuit:** motor `+` goes to 5 V from the power module, motor `−` to the transistor's collector, and the emitter to GND. A 1N4007 sits across the motor, **striped end to `+`**, as a flyback diode. The power module's GND and the ESP32's GND must be connected. Never power the motor from the ESP32's 3V3 pin.
+**Motor circuit:** 5 V from the power module goes to the relay's **COM** terminal, the relay's **NO** terminal to motor `+`, and motor `−` to GND. A 1N4007 sits directly across the motor, **striped end to motor `+`**, as a flyback diode. The power module's GND and the ESP32's GND must be connected. Never power the motor or the relay coil from the ESP32's 3V3 pin.
+
+If the relay's screw terminals aren't labelled: the middle one is usually **COM**. To find **NO**, set MANUAL mode to speed 0. The motor must stay **off**. If it runs, you're on **NC**, so use the other outer terminal.
 
 ## Building and uploading
 

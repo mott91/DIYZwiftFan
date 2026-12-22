@@ -5,24 +5,36 @@
 #include <Preferences.h>
 
 const int LED_PIN = 2;
-const int POT_PIN = 34;
 const int SPEED1_PIN = 25;
 const int SPEED2_PIN = 26;
 const int SPEED3_PIN = 27;
 const int MOTOR_PIN = 32;
-const int BUTTON_PIN = 4;
+const int BUTTON_PIN = 4;       // mode button: short press AUTO/MANUAL, hold 3 s to pair
+const int UP_BUTTON_PIN = 18;   // "+" button: one speed faster
+const int DOWN_BUTTON_PIN = 19; // "-" button: one speed slower
 const int MAIN_RELAY_PIN = 33; // "main power" relay: on whenever the fan should run
 int fanSpeed = 0;
 const unsigned long HOLD_TIME = 5000;
 unsigned long lastChangeTime = 0;
 
-bool manualMode = false;            // false = AUTO (heart rate), true = MANUAL (poti)
+bool manualMode = false;            // false = AUTO (heart rate), true = MANUAL (+/- buttons)
 bool lastButtonState = HIGH;        // HIGH = not pressed (because of the pull-up)
 unsigned long lastButtonChange = 0; // when the button last changed (for debouncing)
 unsigned long buttonPressStart = 0; // when the button was pressed down
 bool longPressDone = false;         // did this press already trigger pairing?
 const unsigned long LONG_PRESS = 3000; // hold this long (ms) to pair a new strap
 unsigned long lastScreenUpdate = 0; // when we last updated display + Serial Monitor
+
+// A simple button: everything we need to remember about one button, in one box
+struct Button
+{
+  int pin;                  // which ESP32 pin it's on
+  bool lastState;           // HIGH = not pressed (pull-up), LOW = pressed
+  unsigned long lastChange; // when it last changed (for debouncing)
+};
+
+Button upButton = {UP_BUTTON_PIN, HIGH, 0};
+Button downButton = {DOWN_BUTTON_PIN, HIGH, 0};
 
 Preferences memory;     // flash memory that survives power-off
 String savedStrap = ""; // Bluetooth address of our paired strap ("" = none yet)
@@ -242,6 +254,8 @@ void setup()
   pinMode(MAIN_RELAY_PIN, OUTPUT);
   digitalWrite(MAIN_RELAY_PIN, LOW); // relay off at startup
   pinMode(BUTTON_PIN, INPUT_PULLUP); // button to GND; reads HIGH until pressed
+  pinMode(UP_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(DOWN_BUTTON_PIN, INPUT_PULLUP);
 
   if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C))
   {
@@ -486,15 +500,49 @@ void checkModeButton()
   }
 }
 
-// MANUAL mode: the poti chooses the speed (4 equal zones: off, 1, 2, 3)
-void updateManualSpeed()
+// Returns true exactly once: at the moment the button is pressed down
+bool justPressed(Button &button)
 {
-  int potValue = analogRead(POT_PIN); // 0 ... 4095
-  int newSpeed = potValue / 1024;     // 0-1023 -> 0, 1024-2047 -> 1, 2048-3071 -> 2, 3072-4095 -> 3
-  if (newSpeed != fanSpeed)
+  bool state = digitalRead(button.pin);
+
+  // Only accept a change if the last one was more than 50 ms ago (ignores contact bounce)
+  if (state != button.lastState && millis() - button.lastChange > 50)
   {
-    fanSpeed = newSpeed;
+    button.lastChange = millis();
+    button.lastState = state;
+    if (state == LOW) // LOW = just pressed
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+// "+" and "-" buttons: change the speed by one step. Pressing either one switches to MANUAL.
+void checkSpeedButtons()
+{
+  if (justPressed(upButton))
+  {
+    manualMode = true; // manual input takes over from AUTO
+    if (fanSpeed < 3)
+    {
+      fanSpeed++; // one step faster
+    }
     lastChangeTime = millis(); // so AUTO also waits the hold time after a manual change
+    Serial.print("Button +  -> MANUAL, speed ");
+    Serial.println(fanSpeed);
+  }
+
+  if (justPressed(downButton))
+  {
+    manualMode = true;
+    if (fanSpeed > 0)
+    {
+      fanSpeed--; // one step slower
+    }
+    lastChangeTime = millis();
+    Serial.print("Button -  -> MANUAL, speed ");
+    Serial.println(fanSpeed);
   }
 }
 
@@ -502,16 +550,14 @@ void loop()
 {
   handleBluetooth();
   checkModeButton();
+  checkSpeedButtons();
   int bpm = readHeartRate();
 
-  if (manualMode)
+  if (!manualMode)
   {
-    updateManualSpeed();
+    updateFanSpeed(bpm); // AUTO: the heart rate decides
   }
-  else
-  {
-    updateFanSpeed(bpm);
-  }
+  // (in MANUAL, the speed only changes when you press + or -)
   setFanOutputs(fanSpeed);
 
   // Display + Serial Monitor only 5 times per second, the rest runs much faster
